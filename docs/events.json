@@ -1,11 +1,5 @@
 [
  {
-  "src": "market_holidays",
-  "date": "2026-11-28",
-  "time": "02:00",
-  "label": "美股提前收盤"
- },
- {
   "src": "fred",
   "date": "2026-12-04",
   "time": "21:30",
