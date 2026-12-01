@@ -19,25 +19,20 @@ KEEP = 60
 TW = dt.timezone(dt.timedelta(hours=8))
 
 
-def latest_session(closes, now):
-    """The trading day whose after-hours data is due: the latest TAIEX close if it is today, or
-    yesterday's while it is still before 09:00 (GitHub's nightly cron often runs after midnight)."""
-    if not closes:
-        return None
-    last = closes[-1]['date']
-    today = now.date().isoformat()
-    yesterday = (now.date() - dt.timedelta(days=1)).isoformat()
-    return last if last == today or (last == yesterday and now.hour < 9) else None
+def latest_session(closes):
+    """The trading day whose after-hours data is due: the latest TAIEX close. GitHub sometimes runs
+    the nightly cron hours late or skips it, so this is not tied to today's date: a run the next
+    morning (or a manual one days later) still fetches, and the page's ~6 months fill the gap."""
+    return closes[-1]['date'] if closes else None
 
 
 def main():
     old = json.loads(OUT.read_text(encoding='utf-8')) if OUT.exists() else {'days': []}
-    now = dt.datetime.now(TW)
     # Market holidays have nothing new: skip unless today's TAIEX close is in (taiex_history.py runs
     # earlier in the same job), without asking anyone.
     taiex = OUT.parent / 'taiex_history.json'
     closes = json.loads(taiex.read_text(encoding='utf-8'))['closes'] if taiex.exists() else []
-    today = latest_session(closes, now)  # the trading day due (cron often runs after midnight)
+    today = latest_session(closes)  # the trading day due (cron often runs late)
     if not today:
         print('no TAIEX close for today (holiday or not out yet): skip')
         return 0
