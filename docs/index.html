@@ -751,11 +751,12 @@
     return ratio >= 1.5 ? ' vol-hot' : ratio >= 1.2 ? ' vol-high' : ratio <= 0.8 ? ' vol-low' : '';
   }
 
-  // 盤中：累積成交金額 ÷ 過去 5 日同一分鐘的成交占比；收盤後：實際成交金額
+  // 盤中：累積成交金額 ÷ 過去 5 日同一分鐘的成交占比；收盤後：實際成交金額。
+  // 故障時（上游暫時抓不到）沿用最後一筆，照那一筆的時間判斷，盤中就還是「估」，不會誤寫成全天的「量」
   function turnoverBadge(twii, profile) {
     if (!twii?.turnover) return '';
     const minute = hhmm(twii.time);
-    if (twii.state !== 'open' || minute >= '13:30') {
+    if ((twii.state !== 'open' && twii.state !== 'fault') || minute >= '13:30') {
       return `<span class="badge${volumeClass(twii.turnover, twii, profile)}">量${money(twii.turnover)}</span>`;
     }
     const share = profile?.share?.[minute];
