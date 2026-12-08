@@ -1,11 +1,5 @@
 [
  {
-  "src": "fred",
-  "date": "2026-12-04",
-  "time": "21:30",
-  "label": "非農就業"
- },
- {
   "src": "tw_stocks",
   "date": "2026-12-10",
   "time": "",
@@ -238,5 +232,23 @@
   "date": "2027-03-26",
   "time": "",
   "label": "美股休市(耶穌受難日)"
+ },
+ {
+  "src": "tw_holidays",
+  "date": "2027-04-04",
+  "time": "",
+  "label": "兒童節"
+ },
+ {
+  "src": "tw_holidays",
+  "date": "2027-04-05",
+  "time": "",
+  "label": "民族掃墓節"
+ },
+ {
+  "src": "tw_holidays",
+  "date": "2027-04-06",
+  "time": "",
+  "label": "兒童節補假"
  }
 ]
