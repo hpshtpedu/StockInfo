@@ -702,10 +702,20 @@
     return (q.price / (series.reduce((a, b) => a + b, 0) / n) - 1) * 100;
   }
 
-  // USD/TWD 5 個交易日的變動（%），正＝美元漲＝台幣貶（外匯日線對不上昨收，不補昨收）
+  // USD/TWD 5 個交易日的變動（角），正＝美元漲＝台幣貶。日線檔白天會少最近一兩天，所以照日期往回數
+  // 5 個平日，不能數筆數；Yahoo 外匯日線的日期是倫敦時間
   function twd5Move(q) {
-    const closes = (globalHistory?.usdtwd ?? []).map((c) => c.close);
-    return !q?.price || closes.length < 5 ? null : (q.price / closes.at(-5) - 1) * 100;
+    const rows = globalHistory?.usdtwd ?? [];
+    if (!q?.price || !q.time) return null;
+    const day = new Date(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date(q.time)));
+    const weekend = () => [0, 6].includes(day.getUTCDay());
+    while (weekend()) day.setUTCDate(day.getUTCDate() - 1);
+    for (let n = 0; n < 5; ) {
+      day.setUTCDate(day.getUTCDate() - 1);
+      if (!weekend()) n += 1;
+    }
+    const base = rows.filter((c) => c.date <= day.toISOString().slice(0, 10)).at(-1);
+    return base ? (q.price - base.close) * 10 : null;
   }
 
   // 月線（20 日）、季線（60 日）哪條離現價近：badge 和週K的虛線都用這條（跌離月線、靠近季線時改看季線）
@@ -724,11 +734,11 @@
     return `<span class="badge ${gap > 0 ? 'up' : gap < 0 ? 'down' : ''}">${name}${gap > 0 ? '+' : ''}${fmt(gap, 1)}%</span>`;
   }
 
-  // USD/TWD：5 個交易日的變動（每晚存的日收盤 + 即時報價）。台幣貶超過 1% 且外資連賣 3 天以上＝資金外流；
+  // USD/TWD：5 個交易日的變動（每晚存的日收盤 + 即時報價）。台幣貶 2 角以上且外資連賣 3 天以上＝資金外流；
   // 反向＝資金回流；只有匯率大動、外資沒同方向＝台幣急貶/急升（灰）；其他不顯示
   function usdtwdBadge(q, inst, history) {
     const move = twd5Move(q);
-    if (move == null || Math.abs(move) < 1) return '';
+    if (move == null || Math.abs(move) < 2) return '';
     const streak = foreignStreakDays(inst, history);
     if (move > 0 && streak <= -3) return '<span class="badge warn">資金外流</span>';
     if (move < 0 && streak >= 3) return '<span class="badge buy">資金回流</span>';
