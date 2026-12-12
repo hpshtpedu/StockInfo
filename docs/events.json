@@ -1,18 +1,6 @@
 [
  {
   "src": "tw_stocks",
-  "date": "2026-12-10",
-  "time": "",
-  "label": "台積電除息7元"
- },
- {
-  "src": "fred",
-  "date": "2026-12-10",
-  "time": "21:30",
-  "label": "美國CPI"
- },
- {
-  "src": "tw_stocks",
   "date": "2026-12-11",
   "time": "",
   "label": "00878配息1.25元"
