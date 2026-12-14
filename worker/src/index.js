@@ -13,7 +13,8 @@ const YAHOO = {
   // before expiry (10/23: BZ=F 111.70 = Jan, news 116 = Dec), which in backwardation is several dollars off.
   // Yahoo only has the NYMEX copy, which closes an hour before ICE, so CNBC's ICE quote comes first (fetchBrent).
   brent: { name: '布蘭特原油', get symbol() { return brentFront(); }, fallback: 'BZ=F', digits: 2, delayMin: 10 },
-  usdtwd: { name: 'USD/TWD', symbol: 'TWD=X', digits: 3 },
+  // Yahoo 的外匯日以倫敦午夜（台北 08:00 / 夏令 07:00）切，昨收不是台北收盤；改跟前一個平日台北 16:00 比
+  usdtwd: { name: 'USD/TWD', symbol: 'TWD=X', digits: 3, twClose: true },
   us10y: { name: '美債 10Y', symbol: '^TNX', digits: 3, unit: 'yield' },
 };
 
@@ -778,8 +779,9 @@ function nyClose(day) {
   return null;
 }
 
-async function fetchYahooOne({ name, symbol, digits, unit, delayMin, breaksUtc, k30 }) {
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=5m&range=1d`;
+async function fetchYahooOne({ name, symbol, digits, unit, delayMin, breaksUtc, k30, twClose }) {
+  const range = twClose ? 'interval=30m&range=5d' : 'interval=5m&range=1d';
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?${range}`;
   const res = await fetch(url, { headers: { 'User-Agent': UA } });
   if (!res.ok) throw new Error(`Yahoo ${symbol} HTTP ${res.status}`);
   const chart = (await res.json())?.chart?.result?.[0];
@@ -787,7 +789,7 @@ async function fetchYahooOne({ name, symbol, digits, unit, delayMin, breaksUtc, 
   if (!meta || meta.regularMarketPrice == null) throw new Error(`Yahoo ${symbol} no data`);
 
   const price = meta.regularMarketPrice;
-  const prev = meta.chartPreviousClose ?? meta.previousClose;
+  const prev = (twClose && taipeiClose(chart)) ?? meta.chartPreviousClose ?? meta.previousClose;
   // 30 分 K（設定 k30 的才算）：同一個回應裡的 5 分 K（range=1d 只含一般交易時段）每 30 分鐘合成一根，不多抓
   const candles = k30 ? candles30(chart) : undefined;
   return {
@@ -810,6 +812,20 @@ async function fetchYahooOne({ name, symbol, digits, unit, delayMin, breaksUtc, 
       : marketState(meta, breaksUtc),
     sessionStart: (meta.currentTradingPeriod?.regular?.start ?? 0) * 1000,
   };
+}
+
+// 前一個平日台北 16:00 的價格（30 分 K 裡 16:00 前最後一根的收盤）。台北 08:00 換日，跟卡片其他欄位一致；
+// 週末、早上 8 點前都還是跟上一個平日比。
+function taipeiClose(chart) {
+  const day = new Date();  // 台北 08:00 換日＝UTC 午夜，所以直接用 UTC 日期
+  do day.setUTCDate(day.getUTCDate() - 1); while ([0, 6].includes(day.getUTCDay()));
+  const cutoff = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), 8) / 1000;  // 16:00 台北
+  const closes = chart.indicators?.quote?.[0]?.close ?? [];
+  let best = null;
+  (chart.timestamp ?? []).forEach((t, i) => {
+    if (t < cutoff && t >= cutoff - 6 * 3600 && closes[i] != null) best = closes[i];
+  });
+  return best;
 }
 
 // 'open' | 'lunch' | 'closed' (outside the session) | 'holiday' (in session, no trades yet).
