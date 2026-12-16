@@ -996,17 +996,17 @@ async function keepSessionQuote(origin, ctx, q) {
 // 5-minute bars of the latest regular US session -> 30-minute [open, high, low, close] slots (13 for
 // 09:30-16:00; null where there are no trades). Slots count from the session's first bar, so DST
 // doesn't matter. Returns undefined when there is nothing usable (the card then shows no chart).
-// USD/TWD 的 K 線，固定 9 格：第 1 格是整個夜盤（16:00–08:00）併成一根，後 8 格是日盤 60 分 K（08:00–16:00），還沒到的留空。
-// 30 分 K 兩根併一根；Yahoo 最後一筆是即時價，時間不在整點上，也併進所屬那一格
+// USD/TWD 的 K 線，固定 17 格：第 1 格是整個夜盤（16:00–08:00）併成一根，後 16 格是日盤 30 分 K（08:00–16:00），還沒到的留空。
+// Yahoo 最後一筆是即時價，時間不在整點上，也併進所屬那一格
 function fxCandles(chart, now) {
   const { start, end } = fxSession(now);
   const q = chart?.indicators?.quote?.[0] ?? {};
   const dayOpen = end - 8 * 3600;
-  const slots = Array(9).fill(null);
+  const slots = Array(17).fill(null);
   (chart?.timestamp ?? []).forEach((t, i) => {
     const [o, h, l, c] = [q.open?.[i], q.high?.[i], q.low?.[i], q.close?.[i]];
     if (t < start || t >= end || [o, h, l, c].some((v) => v == null)) return;
-    const k = t < dayOpen ? 0 : 1 + Math.floor((t - dayOpen) / 3600);
+    const k = t < dayOpen ? 0 : 1 + Math.floor((t - dayOpen) / 1800);
     const s = slots[k];
     slots[k] = s ? [s[0], Math.max(s[1], h), Math.min(s[2], l), c] : [o, h, l, c];
   });
