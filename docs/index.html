@@ -1628,6 +1628,8 @@
         : meta;
       // 有 K 線的卡片（加權 15 分 K）：K 線獨立一整行，最下面一列左邊時間、右邊「15分K」
       // USD/TWD、費半的週 K；費半的虛線用離現價較近的那條（月線／季線）
+      // USD/TWD 日盤還沒有 K 棒時，圖上只有整個夜盤那一根，不叫 60分K
+      const kLabel = q.id !== 'usdtwd' ? '30分K' : q.candles?.slice(1).some(Boolean) ? '60分K' : '夜盤K';
       const weekMa = q.id === 'sox' ? nearerMa(q) : 20;
       const week = !chart || !q.time ? ''
         : q.id === 'usdtwd' ? weeklyCandles(q, globalHistory?.usdtwd, fxDay(q.time))
@@ -1641,10 +1643,10 @@
              : week
              // USD/TWD（夜盤併成 1 根、三倍寬｜日盤 60 分 K 8 格）、費半（一個美股時段的 30 分 K）：點 K 線切換成週 K
              ? `<div class="kw" data-id="${q.id}" data-p="${usKPage[q.id]}"><div class="krow k0">${chart}</div><div class="krow k1">${week}</div></div>
-           <div class="foot kw-foot" data-p="${usKPage[q.id]}">${meta}<span class="klabel k0">${q.id === 'usdtwd' ? 60 : 30}分K</span><span class="klabel k1">週K/${weekMa === 60 ? '季線' : '月線'}</span></div>`
+           <div class="foot kw-foot" data-p="${usKPage[q.id]}">${meta}<span class="klabel k0">${kLabel}</span><span class="klabel k1">週K/${weekMa === 60 ? '季線' : '月線'}</span></div>`
              // 還沒有日線歷史可畫週 K 時，只放分 K
              : `<div class="krow">${chart}</div>
-           <div class="foot">${meta}<span class="klabel">${q.id === 'usdtwd' ? 60 : 30}分K</span></div>`}`
+           <div class="foot">${meta}<span class="klabel">${kLabel}</span></div>`}`
         : `<div class="chg ${dir}">${q.unit === 'yield'
             ? `${sign}${fmt(q.change * 100, 1)}bp`
             : `${sign}${fmt(q.change, q.digits)} ${pct}`}</div>
