@@ -114,7 +114,7 @@
   .tw2.sw .krow { margin: 6px 0 0; }
   .card.txf .tw2.sw .kchart { height: 36px; }
   /* 加權多一行月/季線：同一排的台指期一起放寬，兩張卡底部才對齊 */
-  .card.twii, .card.txf { max-height: 190px; }
+  .card.twii, .card.txf, .card.has-k { max-height: 190px; }
   /* 新聞快訊：一次一則，其他頁隱藏 */
   .pager { cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
   .pager .jp, .pager .pg { display: none; }
@@ -252,7 +252,7 @@
     /* 加權的 15 分 K 在 PC 上放大，卡片高度上限跟著放寬 */
     .kchart { height: 40px; }
     .card:not(.cal) { max-height: 176px; }
-    .card.twii, .card.txf { max-height: 206px; }
+    .card.twii, .card.txf, .card.has-k { max-height: 206px; }
   }
   /* 窄螢幕（例如 iPhone 開「顯示器放大」約 320px）：邊距收窄、持股字小一號，漲跌幅才放得下 */
   @media (max-width: 359px) {
@@ -827,18 +827,19 @@
 
   // 迷你 15 分 K：18 個時段（09:00-13:30），虛線為昨收
   // line：可選，每根 K 棒對應一個值（例如 20 週均線），畫成虛線折線，取代水平的昨收線
-  function miniCandles(candles, prev, line) {
+  // minSpan：有昨收時整張圖至少涵蓋昨收的幾成（股票 2%；匯率波動小很多，用 0.3%）
+  function miniCandles(candles, prev, line, minSpan = 0.02) {
     const bars = candles.map((c, i) => c && { i, o: c[0], h: c[1], l: c[2], c: c[3] }).filter(Boolean);
     if (!bars.length) return '';
     const lineVals = (line ?? []).filter((v) => v != null);
     let lo = Math.min(prev ?? Infinity, ...lineVals, ...bars.map((b) => b.l));
     let hi = Math.max(prev ?? -Infinity, ...lineVals, ...bars.map((b) => b.h));
-    // 有昨收（當天的 K）：整張圖至少涵蓋昨收的 2%（不夠就上下各撐開一半），平淡的日子 K 棒只佔中間一小段，
+    // 有昨收（當天的 K）：整張圖至少涵蓋昨收的 minSpan（不夠就上下各撐開一半），平淡的日子 K 棒只佔中間一小段，
     // 大漲大跌才撐滿整張圖；週 K 不傳昨收，照舊撐滿
-    if (prev != null && hi - lo < prev * 0.02) {
+    if (prev != null && hi - lo < prev * minSpan) {
       const mid = (hi + lo) / 2;
-      lo = mid - prev * 0.01;
-      hi = mid + prev * 0.01;
+      lo = mid - prev * minSpan / 2;
+      hi = mid + prev * minSpan / 2;
     }
     // 上下各留 8% 內距：跳空時昨收虛線剛好是最高／最低，貼在 SVG 邊緣會被裁掉看不見
     const y = (v) => (hi === lo ? 50 : 8 + ((hi - v) / (hi - lo)) * 84);
@@ -1569,7 +1570,7 @@
       const lag = (STATE_LABELS[q.state] ? ` · ${STATE_LABELS[q.state]}` : '')
         + (lagMin ? ` · <span class="lag">慢${lagMin}分</span>` : '');
       const stale = q.stale && !q.fault ? ' · <span class="lag">舊資料</span>' : '';
-      const chart = q.candles ? miniCandles(q.candles, q.prev) : '';
+      const chart = q.candles ? miniCandles(q.candles, q.prev, undefined, q.id === 'usdtwd' ? 0.003 : undefined) : '';
       // 沒有報價時間（例如 Yahoo 換到下一個交易時段）就不顯示時間，只留狀態
       // 收盤、休市等狀態只顯示時間，不加日期
       // 開盤但延遲報價還沒出來：最新一筆是昨天的收盤，不顯示時間
@@ -1607,8 +1608,9 @@
              // 加權：點 K 線在 15 分 K ↔ 週 K 之間切換，右下標示跟著換
              ? `<div class="kw" data-p="${taiexKPage}"><div class="krow k0">${chart}</div><div class="krow k1">${weeklyCandles(q, undefined, undefined, twiiNearerMa(q))}</div></div>
            <div class="foot kw-foot" data-p="${taiexKPage}">${meta}<span class="klabel k0">15分K</span><span class="klabel k1">週K/${twiiNearerMa(q) === 60 ? '季線' : '月線'}</span></div>`
+             // 費半（一個美股時段）、USD/TWD（最近 12 小時）
              : `<div class="krow">${chart}</div>
-           <div class="foot">${meta}</div>`}`
+           <div class="foot">${meta}<span class="klabel">30分K</span></div>`}`
         : `<div class="chg ${dir}">${q.unit === 'yield'
             ? `${sign}${fmt(q.change * 100, 1)}bp`
             : `${sign}${fmt(q.change, q.digits)} ${pct}`}</div>

@@ -5,7 +5,7 @@ const DELAY_GRACE_MIN = 20;
 
 // delayMin: typical Yahoo feed delay, measured; shown when the market is not open.
 const YAHOO = {
-  sox: { name: '費半', symbol: '^SOX', digits: 2 },
+  sox: { name: '費半', symbol: '^SOX', digits: 2, k30: true },
   kospi: { name: '韓股', symbol: '^KS11', digits: 2, delayMin: 20 },
   // Yahoo's trading period ignores the TSE lunch break (11:30-12:30 JST = 02:30-03:30 UTC).
   nikkei: { name: '日經', symbol: '^N225', digits: 2, delayMin: 15, breaksUtc: [[150, 210]] },
@@ -14,7 +14,7 @@ const YAHOO = {
   // Yahoo only has the NYMEX copy, which closes an hour before ICE, so CNBC's ICE quote comes first (fetchBrent).
   brent: { name: '布蘭特原油', get symbol() { return brentFront(); }, fallback: 'BZ=F', digits: 2, delayMin: 10 },
   // Yahoo 的外匯日以倫敦午夜（台北 08:00 / 夏令 07:00）切，昨收不是台北收盤；改跟前一個平日台北 16:00 比
-  usdtwd: { name: 'USD/TWD', symbol: 'TWD=X', digits: 3, twClose: true },
+  usdtwd: { name: 'USD/TWD', symbol: 'TWD=X', digits: 3, twClose: true, k30: true },
   us10y: { name: '美債 10Y', symbol: '^TNX', digits: 3, unit: 'yield' },
 };
 
@@ -791,7 +791,8 @@ async function fetchYahooOne({ name, symbol, digits, unit, delayMin, breaksUtc, 
   const price = meta.regularMarketPrice;
   const prev = (twClose && taipeiClose(chart)) ?? meta.chartPreviousClose ?? meta.previousClose;
   // 30 分 K（設定 k30 的才算）：同一個回應裡的 5 分 K（range=1d 只含一般交易時段）每 30 分鐘合成一根，不多抓
-  const candles = k30 ? candles30(chart) : undefined;
+  // USD/TWD 幾乎 24 小時交易，沒有「一個時段」可畫：取最近 24 根（12 小時），早上看得到整個美股時段
+  const candles = !k30 ? undefined : twClose ? lastCandles30(chart, 24) : candles30(chart);
   return {
     candles,
     name,
@@ -987,6 +988,21 @@ async function keepSessionQuote(origin, ctx, q) {
 // 5-minute bars of the latest regular US session -> 30-minute [open, high, low, close] slots (13 for
 // 09:30-16:00; null where there are no trades). Slots count from the session's first bar, so DST
 // doesn't matter. Returns undefined when there is nothing usable (the card then shows no chart).
+// 最近 n 根 30 分 K（週末沒有資料就直接接上）。Yahoo 最後一筆是即時價，時間不在整點上，併回所屬那一根
+function lastCandles30(chart, n) {
+  const q = chart?.indicators?.quote?.[0] ?? {};
+  const bars = new Map();
+  (chart?.timestamp ?? []).forEach((t, i) => {
+    const [o, h, l, c] = [q.open?.[i], q.high?.[i], q.low?.[i], q.close?.[i]];
+    if ([o, h, l, c].some((v) => v == null)) return;
+    const k = Math.floor(t / 1800);
+    const s = bars.get(k);
+    bars.set(k, s ? [s[0], Math.max(s[1], h), Math.min(s[2], l), c] : [o, h, l, c]);
+  });
+  const out = [...bars.values()].slice(-n);
+  return out.length ? out : undefined;
+}
+
 function candles30(chart) {
   const ts = chart?.timestamp ?? [];
   const q = chart?.indicators?.quote?.[0] ?? {};
