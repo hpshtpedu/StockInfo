@@ -184,6 +184,8 @@
   .foot .badge.note { flex-shrink: 0; }
   .klabel { flex-shrink: 0; color: var(--muted); font-size: 11px; }
   .kchart { width: 100%; height: 30px; display: block; }
+  .ktip { position: fixed; z-index: 50; pointer-events: none; white-space: pre; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: #2a2f3a; color: var(--text); font-size: 13px; line-height: 1.4; font-variant-numeric: tabular-nums; box-shadow: 0 2px 8px #0008; }
+  .ktip[hidden] { display: none; }
   .badge { min-width: 0; font-size: clamp(11px, 3.9vw, 15.5px); font-weight: 600; line-height: 1.5; padding: 0 5px; letter-spacing: -0.2px; border-radius: 999px; background: #363c48; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
   .chg { font-size: clamp(11.5px, 3.4vw, 13px); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* 拿掉明細行的卡片（台指VIX、外資淨OI、散戶多空比、融資維持率）：主數字放大，空間往上推 */
@@ -841,7 +843,8 @@
   // line：可選，每根 K 棒對應一個值（例如 20 週均線），畫成虛線折線，取代水平的昨收線
   // minSpan：有昨收時整張圖至少涵蓋昨收的幾成（股票 2%；匯率波動小很多，用 0.3%）
   // firstWidth：第一根畫幾倍寬，大於 1 時後面加一條直線（USD/TWD：整個夜盤併成一根｜日盤）
-  function miniCandles(candles, prev, line, minSpan = 0.02, firstWidth = 1) {
+  // tips：每根的提示文字（週 K），滑鼠移到那一根（整個高度都算）時浮現
+  function miniCandles(candles, prev, line, minSpan = 0.02, firstWidth = 1, tips = null) {
     const bars = candles.map((c, i) => c && { i, o: c[0], h: c[1], l: c[2], c: c[3] }).filter(Boolean);
     if (!bars.length) return '';
     const lineVals = (line ?? []).filter((v) => v != null);
@@ -866,7 +869,8 @@
       const x = (b.i + (b.i > 0 ? firstWidth - 1 : 0)) * w;
       const mid = x + (k * w) / 2;
       return `<line x1="${mid}" x2="${mid}" y1="${y(b.h)}" y2="${y(b.l)}" stroke="${color}" vector-effect="non-scaling-stroke"/>`
-        + `<rect x="${mid - 2 * k}" y="${top}" width="${4 * k}" height="${height}" fill="${color}"/>`;
+        + `<rect x="${mid - 2 * k}" y="${top}" width="${4 * k}" height="${height}" fill="${color}"/>`
+        + (tips?.[b.i] ? `<rect x="${x}" y="0" width="${k * w}" height="100" fill="transparent" data-tip="${esc(tips[b.i])}"/>` : '');
     });
     const sep = firstWidth === 1 ? '' : `<line x1="${firstWidth * w}" x2="${firstWidth * w}" y1="0" y2="100" stroke="var(--muted)" stroke-opacity="0.6" vector-effect="non-scaling-stroke"/>`;
     const pts = (line ?? []).map((v, i) => (v == null ? null : `${i * w + 3.5},${y(v)}`)).filter(Boolean);
@@ -1427,8 +1431,8 @@
       const t = new Date(`${d.date}T00:00:00Z`);
       const monday = new Date(t - ((t.getUTCDay() + 6) % 7) * 86400000).toISOString().slice(0, 10);
       const w = weeks.at(-1);
-      if (w?.key !== monday) weeks.push({ key: monday, o: d.o, h: d.h, l: d.l, c: d.c });
-      else { w.h = Math.max(w.h, d.h); w.l = Math.min(w.l, d.l); w.c = d.c; }
+      if (w?.key !== monday) weeks.push({ key: monday, from: d.date, to: d.date, o: d.o, h: d.h, l: d.l, c: d.c });
+      else { w.h = Math.max(w.h, d.h); w.l = Math.min(w.l, d.l); w.c = d.c; w.to = d.date; }
     }
     const bars = weeks.map((w) => [w.o, w.h, w.l, w.c]).slice(-18);
     if (bars.length < 2) return '';
@@ -1441,7 +1445,9 @@
       lastIdx[weeks.findIndex((w) => w.key === new Date(t - ((t.getUTCDay() + 6) % 7) * 86400000).toISOString().slice(0, 10))] = i;
     });
     const ma = weeks.map((_, i) => ma20At(lastIdx[i])).slice(-18);
-    return miniCandles(bars, null, ma);
+    const md = (s) => `${+s.slice(5, 7)}/${+s.slice(8)}`;
+    const tips = weeks.slice(-18).map((w) => `${md(w.from)}${w.to !== w.from ? `–${md(w.to)}` : ''}\n高 ${fmt(w.h, twii.digits)}\n低 ${fmt(w.l, twii.digits)}`);
+    return miniCandles(bars, null, ma, undefined, undefined, tips);
   }
 
   // 台股競猜（主帳號登入才有）：交易日 08:30-08:44 押今天加權漲或跌，08:45（台指期開盤）前可以改；收盤後依加權漲跌開獎，平盤不計。
@@ -1787,6 +1793,23 @@
     lowerPage[w.dataset.code] = ((lowerPage[w.dataset.code] ?? 0) + 1) % Number(w.dataset.n || 2);
     w.dataset.p = lowerPage[w.dataset.code];
   });
+  // 週 K 的滑鼠提示（日期、最高、最低）；手機沒有 hover，點一下仍是切換圖
+  const $tip = document.createElement('div');
+  $tip.className = 'ktip';
+  $tip.hidden = true;
+  document.body.append($tip);
+  $list.addEventListener('pointermove', (e) => {
+    const text = e.pointerType === 'mouse' ? e.target.dataset?.tip : null;
+    $tip.hidden = !text;
+    if (!text) return;
+    $tip.textContent = text;
+    // 放在游標右上方，碰到視窗邊緣就往回收
+    $tip.style.left = `${Math.min(e.clientX + 12, document.documentElement.clientWidth - $tip.offsetWidth - 4)}px`;
+    $tip.style.top = `${Math.max(4, e.clientY - $tip.offsetHeight - 10)}px`;
+  });
+  $list.addEventListener('pointerleave', () => { $tip.hidden = true; });
+  window.addEventListener('scroll', () => { $tip.hidden = true; }, { passive: true });
+  $list.addEventListener('click', () => { $tip.hidden = true; });
   $list.addEventListener('click', (e) => {
     const sec = e.target.closest('.section');
     if (!sec) return;
