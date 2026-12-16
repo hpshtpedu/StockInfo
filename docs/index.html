@@ -828,7 +828,8 @@
   // 迷你 15 分 K：18 個時段（09:00-13:30），虛線為昨收
   // line：可選，每根 K 棒對應一個值（例如 20 週均線），畫成虛線折線，取代水平的昨收線
   // minSpan：有昨收時整張圖至少涵蓋昨收的幾成（股票 2%；匯率波動小很多，用 0.3%）
-  function miniCandles(candles, prev, line, minSpan = 0.02) {
+  // split：在第幾格前面畫一條直線（USD/TWD 夜盤｜日盤）
+  function miniCandles(candles, prev, line, minSpan = 0.02, split = null) {
     const bars = candles.map((c, i) => c && { i, o: c[0], h: c[1], l: c[2], c: c[3] }).filter(Boolean);
     if (!bars.length) return '';
     const lineVals = (line ?? []).filter((v) => v != null);
@@ -852,11 +853,12 @@
       return `<line x1="${x + 3.5}" x2="${x + 3.5}" y1="${y(b.h)}" y2="${y(b.l)}" stroke="${color}" vector-effect="non-scaling-stroke"/>`
         + `<rect x="${x + 1.5}" y="${top}" width="4" height="${height}" fill="${color}"/>`;
     });
+    const sep = split == null ? '' : `<line x1="${split * w}" x2="${split * w}" y1="0" y2="100" stroke="var(--muted)" stroke-opacity="0.6" vector-effect="non-scaling-stroke"/>`;
     const pts = (line ?? []).map((v, i) => (v == null ? null : `${i * w + 3.5},${y(v)}`)).filter(Boolean);
     const base = pts.length > 1
       ? `<polyline points="${pts.join(' ')}" fill="none" stroke="var(--muted)" stroke-dasharray="2 2" vector-effect="non-scaling-stroke"/>`
       : prev == null ? '' : `<line x1="0" x2="${candles.length * w}" y1="${y(prev)}" y2="${y(prev)}" stroke="var(--muted)" stroke-dasharray="2 2" vector-effect="non-scaling-stroke"/>`;
-    return `<svg class="kchart" viewBox="0 0 ${candles.length * w} 100" preserveAspectRatio="none" aria-hidden="true">${base}${parts.join('')}</svg>`;
+    return `<svg class="kchart" viewBox="0 0 ${candles.length * w} 100" preserveAspectRatio="none" aria-hidden="true">${sep}${base}${parts.join('')}</svg>`;
   }
 
   // 大盤均線：每晚存的加權收盤（taiex_history.json）+ 即時指數當最新一天
@@ -1241,6 +1243,8 @@
     if (MARKET_OF[q.id] === 'tw' && inAuction(q.id)) return 'auction';
     // Yahoo 的 USD/TWD 是國際參考報價，台灣休市日也算開盤；台北匯市沒交易，直接標休市
     if (q.id === 'usdtwd' && isMarketHoliday('tw')) return 'holiday';
+    // 比照台指期：台北 08:00–16:00 是日盤，其他時間標夜盤
+    if (q.id === 'usdtwd' && q.state === 'open' && (hhmm(q.time) < '08:00' || hhmm(q.time) >= '16:00')) return 'night';
     const market = MARKET_OF[q.id];
     if (!market || (q.state !== 'closed' && q.state !== 'holiday')) return q.state;
     if (isMarketHoliday(market)) return 'holiday';
@@ -1570,7 +1574,7 @@
       const lag = (STATE_LABELS[q.state] ? ` · ${STATE_LABELS[q.state]}` : '')
         + (lagMin ? ` · <span class="lag">慢${lagMin}分</span>` : '');
       const stale = q.stale && !q.fault ? ' · <span class="lag">舊資料</span>' : '';
-      const chart = q.candles ? miniCandles(q.candles, q.prev, undefined, q.id === 'usdtwd' ? 0.003 : undefined) : '';
+      const chart = q.candles ? (q.id === 'usdtwd' ? miniCandles(q.candles, q.prev, undefined, 0.003, 16) : miniCandles(q.candles, q.prev)) : '';
       // 沒有報價時間（例如 Yahoo 換到下一個交易時段）就不顯示時間，只留狀態
       // 收盤、休市等狀態只顯示時間，不加日期
       // 開盤但延遲報價還沒出來：最新一筆是昨天的收盤，不顯示時間
@@ -1608,7 +1612,7 @@
              // 加權：點 K 線在 15 分 K ↔ 週 K 之間切換，右下標示跟著換
              ? `<div class="kw" data-p="${taiexKPage}"><div class="krow k0">${chart}</div><div class="krow k1">${weeklyCandles(q, undefined, undefined, twiiNearerMa(q))}</div></div>
            <div class="foot kw-foot" data-p="${taiexKPage}">${meta}<span class="klabel k0">15分K</span><span class="klabel k1">週K/${twiiNearerMa(q) === 60 ? '季線' : '月線'}</span></div>`
-             // 費半（一個美股時段）、USD/TWD（60 分 K，最近 24 小時）
+             // 費半（一個美股時段）、USD/TWD（60 分 K：夜盤 16 格｜日盤 8 格）
              : `<div class="krow">${chart}</div>
            <div class="foot">${meta}<span class="klabel">${q.id === 'usdtwd' ? 60 : 30}分K</span></div>`}`
         : `<div class="chg ${dir}">${q.unit === 'yield'

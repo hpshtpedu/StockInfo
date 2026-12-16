@@ -13,7 +13,7 @@ const YAHOO = {
   // before expiry (10/23: BZ=F 111.70 = Jan, news 116 = Dec), which in backwardation is several dollars off.
   // Yahoo only has the NYMEX copy, which closes an hour before ICE, so CNBC's ICE quote comes first (fetchBrent).
   brent: { name: '布蘭特原油', get symbol() { return brentFront(); }, fallback: 'BZ=F', digits: 2, delayMin: 10 },
-  // Yahoo 的外匯日以倫敦午夜（台北 08:00 / 夏令 07:00）切，昨收不是台北收盤；改跟前一個平日台北 16:00 比
+  // Yahoo 的外匯日以倫敦午夜（台北 08:00 / 夏令 07:00）切，昨收不是台北收盤；改成台北 16:00 收盤、之後算夜盤（fxSession）
   usdtwd: { name: 'USD/TWD', symbol: 'TWD=X', digits: 3, twClose: true, k30: true },
   us10y: { name: '美債 10Y', symbol: '^TNX', digits: 3, unit: 'yield' },
 };
@@ -791,8 +791,7 @@ async function fetchYahooOne({ name, symbol, digits, unit, delayMin, breaksUtc, 
   const price = meta.regularMarketPrice;
   const prev = (twClose && taipeiClose(chart)) ?? meta.chartPreviousClose ?? meta.previousClose;
   // 30 分 K（設定 k30 的才算）：同一個回應裡的 5 分 K（range=1d 只含一般交易時段）每 30 分鐘合成一根，不多抓
-  // USD/TWD 幾乎 24 小時交易，沒有「一個時段」可畫：30 分 K 兩根併一根，取最近 24 根 60 分 K（一整天）
-  const candles = !k30 ? undefined : twClose ? lastCandles60(chart, 24) : candles30(chart);
+  const candles = !k30 ? undefined : twClose ? fxCandles(chart) : candles30(chart);
   return {
     candles,
     name,
@@ -815,16 +814,25 @@ async function fetchYahooOne({ name, symbol, digits, unit, delayMin, breaksUtc, 
   };
 }
 
-// 前一個平日台北 16:00 的價格（30 分 K 裡 16:00 前最後一根的收盤）。台北 08:00 換日，跟卡片其他欄位一致；
-// 週末、早上 8 點前都還是跟上一個平日比。
-function taipeiClose(chart) {
-  const day = new Date();  // 台北 08:00 換日＝UTC 午夜，所以直接用 UTC 日期
-  do day.setUTCDate(day.getUTCDate() - 1); while ([0, 6].includes(day.getUTCDay()));
-  const cutoff = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), 8) / 1000;  // 16:00 台北
+// USD/TWD 比照台指期分盤：平日台北 16:00 收盤，之後到隔天 08:00 是夜盤，08:00–16:00 是日盤；週五夜盤接週一日盤。
+// 回傳現在這一盤的起點（上一個平日 16:00）和終點（下一個平日 16:00），單位秒
+function fxSession(now = Date.now()) {
+  const end = new Date(now + 16 * 3600000);  // 台北 16:00＝08:00 UTC，加 16 小時後剛好在 UTC 午夜換日
+  const weekend = (d) => [0, 6].includes(d.getUTCDay());
+  while (weekend(end)) end.setUTCDate(end.getUTCDate() + 1);
+  const start = new Date(end);
+  do start.setUTCDate(start.getUTCDate() - 1); while (weekend(start));
+  const close = (d) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 8) / 1000;
+  return { start: close(start), end: close(end) };
+}
+
+// 上一個平日台北 16:00 的價格（30 分 K 裡 16:00 前最後一根的收盤）
+function taipeiClose(chart, now) {
+  const { start } = fxSession(now);
   const closes = chart.indicators?.quote?.[0]?.close ?? [];
   let best = null;
   (chart.timestamp ?? []).forEach((t, i) => {
-    if (t < cutoff && t >= cutoff - 6 * 3600 && closes[i] != null) best = closes[i];
+    if (t < start && t >= start - 6 * 3600 && closes[i] != null) best = closes[i];
   });
   return best;
 }
@@ -988,19 +996,20 @@ async function keepSessionQuote(origin, ctx, q) {
 // 5-minute bars of the latest regular US session -> 30-minute [open, high, low, close] slots (13 for
 // 09:30-16:00; null where there are no trades). Slots count from the session's first bar, so DST
 // doesn't matter. Returns undefined when there is nothing usable (the card then shows no chart).
-// 最近 n 根 60 分 K（週末沒有資料就直接接上）。Yahoo 最後一筆是即時價，時間不在整點上，併回所屬那一根
-function lastCandles60(chart, n) {
+// USD/TWD 的 60 分 K，固定 24 格：前 16 格夜盤（16:00–08:00）、後 8 格日盤（08:00–16:00），還沒到的留空。
+// 30 分 K 兩根併一根；Yahoo 最後一筆是即時價，時間不在整點上，也併進所屬那一格
+function fxCandles(chart, now) {
+  const { start, end } = fxSession(now);
   const q = chart?.indicators?.quote?.[0] ?? {};
-  const bars = new Map();
+  const slots = Array(24).fill(null);
   (chart?.timestamp ?? []).forEach((t, i) => {
     const [o, h, l, c] = [q.open?.[i], q.high?.[i], q.low?.[i], q.close?.[i]];
-    if ([o, h, l, c].some((v) => v == null)) return;
-    const k = Math.floor(t / 3600);
-    const s = bars.get(k);
-    bars.set(k, s ? [s[0], Math.max(s[1], h), Math.min(s[2], l), c] : [o, h, l, c]);
+    if (t < start || t >= end || [o, h, l, c].some((v) => v == null)) return;
+    const k = Math.floor((t - start) / 3600) % 24;
+    const s = slots[k];
+    slots[k] = s ? [s[0], Math.max(s[1], h), Math.min(s[2], l), c] : [o, h, l, c];
   });
-  const out = [...bars.values()].slice(-n);
-  return out.length ? out : undefined;
+  return slots.some(Boolean) ? slots : undefined;
 }
 
 function candles30(chart) {
