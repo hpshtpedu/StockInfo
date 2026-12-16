@@ -1543,7 +1543,6 @@
       txf: basisBadge(byId.txf, byId.twii),
       us10y: us10yBadge(byId.us10y),
       usdtwd: usdtwdBadge(byId.usdtwd, data.institutional, instHistory),
-      sox: monthLineBadge(byId.sox),
       kospi: monthLineBadge(byId.kospi),
       nikkei: monthLineBadge(byId.nikkei),
     };
@@ -1628,7 +1627,7 @@
         : k60 ? `<div class="tw2"><div class="krow">${k60}</div></div><div class="foot">${meta}<span class="klabel">60分K</span></div>`
         : meta;
       // 有 K 線的卡片（加權 15 分 K）：K 線獨立一整行，最下面一列左邊時間、右邊「15分K」
-      // USD/TWD、費半的週 K；費半的虛線跟右上 badge 用同一條（月線／季線哪條近）
+      // USD/TWD、費半的週 K；費半的虛線用離現價較近的那條（月線／季線）
       const weekMa = q.id === 'sox' ? nearerMa(q) : 20;
       const week = !chart || !q.time ? ''
         : q.id === 'usdtwd' ? weeklyCandles(q, globalHistory?.usdtwd, fxDay(q.time))
