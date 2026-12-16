@@ -194,13 +194,18 @@ const flowErrors = {};
 const savedTurnover = {};
 
 // 八大行庫買賣超（HiStock broker8，robots.txt 允許）：每晚排程存長期歷史，但 GitHub 排程常延遲到半夜，
-// 所以 Worker 另外抓當天的。HiStock 約 20:30 更新，20:30 前不抓；拿到當天的就快取到隔天 20:30，還沒更新每 5 分鐘試一次（各機房各自抓，間隔短一點手機和電腦才不會差太久）。
+// 所以 Worker 另外抓當天的。HiStock 約 20:30 更新，20:30 前不抓；拿到當天的就快取到隔天 20:30，還沒更新每 5 分鐘試一次。
+// 抓到的存 KV（全球共用）：別的機房已經有今天的就直接用，不再去抓，手機和電腦也不會一個有一個沒有。
 // 只回最近 10 天，網頁跟 gov_banks.json 合併
 async function fetchGovBanks(origin, ctx) {
-  const key = new Request(`${origin}/_govbanks_v1`);
+  const key = new Request(`${origin}/_govbanks_v2`);
   const hit = await caches.default.match(key);
   if (hit) return hit.json();
+  const kv = ENV?.NEWS_KV;
+  const dayOf = (v) => v?.days?.at(-1)?.date ?? '';
+  const shared = await kv?.get('govbanks', 'json').catch(() => null);
   let value = await loadLast(origin, 'govbanks');
+  if (dayOf(shared) >= dayOf(value)) value = shared ?? value;
   const twToday = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
   const tw = new Date(Date.now() + 8 * 3600 * 1000);
   const mins = tw.getUTCHours() * 60 + tw.getUTCMinutes();
@@ -224,6 +229,8 @@ async function fetchGovBanks(origin, ctx) {
       flowErrors.govbanks = `${new Date().toISOString()} ${err?.message || err}`;
     }
   }
+  // 只有比 KV 新的日期才寫（一天大約一次）
+  if (kv && dayOf(value) > dayOf(shared)) ctx.waitUntil(kv.put('govbanks', JSON.stringify(value)).catch(() => {}));
   // dailyTtl 只認整點，20:30 自己算：已有今天的 → 到明天 20:30；還沒到 20:30 → 到今天 20:30；否則 15 分鐘後再試
   const until = (dayOffset) => Math.max(60, Math.round((Date.UTC(tw.getUTCFullYear(), tw.getUTCMonth(), tw.getUTCDate() + dayOffset, 20, 30) - tw.getTime()) / 1000));
   const lastDate = value?.days?.at(-1)?.date;
