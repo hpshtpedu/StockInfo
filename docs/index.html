@@ -740,11 +740,19 @@
 
   // USD/TWD：3 個交易日的變動（每晚存的日收盤 + 即時報價）。台幣貶 1.5 角以上且外資連賣 3 天以上＝資金外流；
   // 反向＝資金回流；只有匯率大動、外資沒同方向＝台幣急貶/急升（灰）；其他不顯示
+  // USD/TWD 高過近半年（120 個交易日）最高的 16:00 收盤＝台幣半年新低（慢慢磨上去的也抓得到），只讓位給資金外流
+  function twdHalfYearLow(q) {
+    const closes = (globalHistory?.usdtwd ?? []).filter((c) => c.date < fxDay(q.time)).slice(-120).map((c) => c.close);
+    return closes.length >= 100 && q.price > Math.max(...closes);
+  }
+
   function usdtwdBadge(q, inst, history) {
+    if (!q?.price || !q.time) return '';
     const move = twd3Move(q);
-    if (move == null || Math.abs(move) < 1.5) return '';
     const streak = foreignStreakDays(inst, history);
-    if (move > 0 && streak <= -3) return '<span class="badge warn">資金外流</span>';
+    if (move >= 1.5 && streak <= -3) return '<span class="badge warn">資金外流</span>';
+    if (twdHalfYearLow(q)) return '<span class="badge warn">台幣新低</span>';
+    if (move == null || Math.abs(move) < 1.5) return '';
     if (move < 0 && streak >= 3) return '<span class="badge buy">資金回流</span>';
     return `<span class="badge note">台幣急${move > 0 ? '貶' : '升'}</span>`;
   }
