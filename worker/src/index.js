@@ -834,7 +834,7 @@ function taipeiClose(chart, now) {
   (chart.timestamp ?? []).forEach((t, i) => {
     if (t < start && t >= start - 6 * 3600 && closes[i] != null) best = closes[i];
   });
-  return best;
+  return best == null ? null : Math.round(best * 1000) / 1000;  // 去掉浮點尾數，平盤才不會變成 -0.000
 }
 
 // 'open' | 'lunch' | 'closed' (outside the session) | 'holiday' (in session, no trades yet).
