@@ -1574,7 +1574,7 @@
       const lag = (STATE_LABELS[q.state] ? ` · ${STATE_LABELS[q.state]}` : '')
         + (lagMin ? ` · <span class="lag">慢${lagMin}分</span>` : '');
       const stale = q.stale && !q.fault ? ' · <span class="lag">舊資料</span>' : '';
-      const chart = q.candles ? (q.id === 'usdtwd' ? miniCandles(q.candles, q.prev, undefined, 0.003, 16) : miniCandles(q.candles, q.prev)) : '';
+      const chart = q.candles ? (q.id === 'usdtwd' ? miniCandles(q.candles, q.prev, undefined, 0.003, 1) : miniCandles(q.candles, q.prev)) : '';
       // 沒有報價時間（例如 Yahoo 換到下一個交易時段）就不顯示時間，只留狀態
       // 收盤、休市等狀態只顯示時間，不加日期
       // 開盤但延遲報價還沒出來：最新一筆是昨天的收盤，不顯示時間
@@ -1612,7 +1612,7 @@
              // 加權：點 K 線在 15 分 K ↔ 週 K 之間切換，右下標示跟著換
              ? `<div class="kw" data-p="${taiexKPage}"><div class="krow k0">${chart}</div><div class="krow k1">${weeklyCandles(q, undefined, undefined, twiiNearerMa(q))}</div></div>
            <div class="foot kw-foot" data-p="${taiexKPage}">${meta}<span class="klabel k0">15分K</span><span class="klabel k1">週K/${twiiNearerMa(q) === 60 ? '季線' : '月線'}</span></div>`
-             // 費半（一個美股時段）、USD/TWD（60 分 K：夜盤 16 格｜日盤 8 格）
+             // 費半（一個美股時段）、USD/TWD（夜盤併成 1 根｜日盤 60 分 K 8 格）
              : `<div class="krow">${chart}</div>
            <div class="foot">${meta}<span class="klabel">${q.id === 'usdtwd' ? 60 : 30}分K</span></div>`}`
         : `<div class="chg ${dir}">${q.unit === 'yield'
