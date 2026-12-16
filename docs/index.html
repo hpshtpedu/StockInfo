@@ -714,10 +714,10 @@
     return day.toISOString().slice(0, 10);
   }
 
-  // USD/TWD 跟 5 個平日前 16:00 收盤比的變動（角），正＝美元漲＝台幣貶
-  function twd5Move(q) {
+  // USD/TWD 跟 3 個平日前 16:00 收盤比的變動（角），正＝美元漲＝台幣貶
+  function twd3Move(q) {
     if (!q?.price || !q.time) return null;
-    const from = fxDay(q.time, 5);
+    const from = fxDay(q.time, 3);
     const base = (globalHistory?.usdtwd ?? []).filter((c) => c.date <= from).at(-1);
     return base ? (q.price - base.close) * 10 : null;
   }
@@ -738,11 +738,11 @@
     return `<span class="badge ${gap > 0 ? 'up' : gap < 0 ? 'down' : ''}">${name}${gap > 0 ? '+' : ''}${fmt(gap, 1)}%</span>`;
   }
 
-  // USD/TWD：5 個交易日的變動（每晚存的日收盤 + 即時報價）。台幣貶 2 角以上且外資連賣 3 天以上＝資金外流；
+  // USD/TWD：3 個交易日的變動（每晚存的日收盤 + 即時報價）。台幣貶 1.5 角以上且外資連賣 3 天以上＝資金外流；
   // 反向＝資金回流；只有匯率大動、外資沒同方向＝台幣急貶/急升（灰）；其他不顯示
   function usdtwdBadge(q, inst, history) {
-    const move = twd5Move(q);
-    if (move == null || Math.abs(move) < 2) return '';
+    const move = twd3Move(q);
+    if (move == null || Math.abs(move) < 1.5) return '';
     const streak = foreignStreakDays(inst, history);
     if (move > 0 && streak <= -3) return '<span class="badge warn">資金外流</span>';
     if (move < 0 && streak >= 3) return '<span class="badge buy">資金回流</span>';
