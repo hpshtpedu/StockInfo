@@ -1101,12 +1101,13 @@
       const y = etfYield?.[h.code]?.yield;
       second = `<div class="fl ma"><span class="wide">殖利率 <b>${Number.isFinite(y) ? `${y.toFixed(2)}%` : '—'}</b></span></div>`;
     }
-    // 主帳號有填投入成本（私人頁）才多一頁：損益兩平價＝投入成本 ÷（股數 ×（1 − 手續費 − 證交稅）），賣在這價剛好不賺不賠，
-    // 跟總損益同一套算法；舊版直接存兩平價（cost）的也照樣顯示
+    // 主帳號有填投入成本（私人頁）才多一頁：損益兩平價＝投入成本 ÷（股數 ×（1 − 手續費 0.1425% − 證交稅 0.3%））。
+    // 照券商庫存頁的「損益兩平價」：ETF 也用 0.3% 的稅（實際 0.1%，所以略保守），小數第二位無條件捨去；
+    // 舊版直接存兩平價（cost）的也照樣顯示
     let breakEven = '';
     const lots = privateLots?.[h.code];
     const be = !(lots > 0) ? null : privateLots.inv?.[h.code] > 0
-      ? privateLots.inv[h.code] / (lots * 1000 * (1 - 0.001425 - (h.code.startsWith('00') ? 0.001 : 0.003)))
+      ? Math.floor(privateLots.inv[h.code] / (lots * 1000 * (1 - 0.001425 - 0.003)) * 100 + 1e-6) / 100
       : privateLots.cost?.[h.code] > 0 ? privateLots.cost[h.code] : null;
     if (be) breakEven = `<div class="fl ma"><span class="wide">損平價 <b>${fmt(be, h.price >= 1000 ? 0 : 2)}</b></span></div>`;
     const pages = [...firsts, gov, second, breakEven].filter(Boolean);
