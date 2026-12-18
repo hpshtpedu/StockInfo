@@ -25,6 +25,8 @@
 
 排程機器人會提交 `docs/*.json`，所以**推送前要先 `git pull --rebase`**。
 
+外資淨OI、小台散戶多空比的每日歷史存在 `docs/chips_history.json`（`scripts/chips_history.py`）：每晚讀自己 Worker 的 `/quotes` 加一筆，不另外向期交所發請求；2026-09-01 起的舊資料是用期交所官網的日期區間下載一次補的（`--backfill`）。目前網頁沒有用到，留著回測用。
+
 ---
 
 ## 資料來源與禮貌原則
