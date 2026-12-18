@@ -533,7 +533,8 @@
     const dir = last.net > 0 ? 'up' : 'down';
     const [, mm, dd] = last.date.split('-').map(Number);
     // 右上：連買/賣（狀態）；右下：護盤（有觸發才出現，灰色說明）；大數字放大跟左邊卡片對齊
-    const streak = sign ? `<span class="badge ${sign > 0 ? 'up' : 'down'}">連${n}${sign > 0 ? '買' : '賣'}</span>` : '';
+    // 當天自己是持平日（不到 10 億）就不顯示：不然 +3.4 億旁邊會掛著前一天的「連1賣」
+    const streak = sign && Math.abs(last.net) >= 10 ? `<span class="badge ${sign > 0 ? 'up' : 'down'}">連${n}${sign > 0 ? '買' : '賣'}</span>` : '<span class="badge" style="visibility:hidden">連0</span>';
     const note = rescue ? '<span class="badge warn">護盤</span>' : '';
     return `
       <div class="card roomy">
