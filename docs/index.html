@@ -517,11 +517,10 @@
     const days = [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
     const last = days.at(-1);
     if (!last) return '';
-    // 連買/賣：單日不到 10 億（近 60 日約 8% 的日子）視為持平，跳過不算、也不打斷
-    const big = days.filter((d) => Math.abs(d.net) >= 10);
-    const sign = Math.sign(big.at(-1)?.net ?? 0);
+    // 連買/賣：不分金額，買超就算買、賣超就算賣
+    const sign = Math.sign(last.net);
     let n = 0;
-    for (let i = big.length - 1; i >= 0 && Math.sign(big[i].net) === sign; i--) n++;
+    for (let i = days.length - 1; i >= 0 && Math.sign(days[i].net) === sign; i--) n++;
     // 護盤：大盤收跌的日子，官股買超佔當天成交金額 1.9% 以上（成交金額是 volume_profile.json 的
     // 一般交易時段總額，百萬元）。用比例而非固定金額，市場變大變小都適用；近 60 日 5 次，約 8%
     // 當天的成交金額排程還沒存：用加權卡片的成交金額（百萬元，同一天才用）
@@ -533,8 +532,7 @@
     const dir = last.net > 0 ? 'up' : 'down';
     const [, mm, dd] = last.date.split('-').map(Number);
     // 右上：連買/賣（狀態）；右下：護盤（有觸發才出現，灰色說明）；大數字放大跟左邊卡片對齊
-    // 當天自己是持平日（不到 10 億）就不顯示：不然 +3.4 億旁邊會掛著前一天的「連1賣」
-    const streak = sign && Math.abs(last.net) >= 10 ? `<span class="badge ${sign > 0 ? 'up' : 'down'}">連${n}${sign > 0 ? '買' : '賣'}</span>` : '<span class="badge" style="visibility:hidden">連0</span>';
+    const streak = sign ? `<span class="badge ${sign > 0 ? 'up' : 'down'}">連${n}${sign > 0 ? '買' : '賣'}</span>` : '<span class="badge" style="visibility:hidden">連0</span>';
     const note = rescue ? '<span class="badge warn">護盤</span>' : '';
     return `
       <div class="card roomy">
