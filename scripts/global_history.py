@@ -1,4 +1,4 @@
-"""Recent daily closes of SOX, KOSPI and Nikkei (月線 badges), USD/TWD and US 10Y (5-day moves);
+"""Recent daily closes of SOX, KOSPI and Nikkei (月線 badges), the four holdings (月線／季線 page), USD/TWD and US 10Y (5-day moves);
 SOX also keeps open/high/low, long enough for 18 weekly candles plus the 60-day line (its card's 週K); writes docs/global_history.json.
 
 Yahoo daily bars, two requests per symbol, 3 s apart. Only finished sessions are kept: the
@@ -18,9 +18,9 @@ OUT = pathlib.Path(__file__).resolve().parent.parent / 'docs' / 'global_history.
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36'
 KEEP = 30
 SYMBOLS = {'sox': '^SOX', 'kospi': '^KS11', 'nikkei': '^N225', 'us10y': '^TNX',
-           'tw2330': '2330.TW'}
-# 台積電和國際指數要算季線（60 日），多抓一點
-LONG = {'tw2330': ('6mo', 70), 'sox': ('1y', 160), 'kospi': ('6mo', 70), 'nikkei': ('6mo', 70)}  # 國際指數的季線 badge
+           'tw2330': '2330.TW', 'tw0056': '0056.TW', 'tw00878': '00878.TW', 'tw00685l': '00685L.TW'}
+# 自選股和國際指數要算季線（60 日），多抓一點
+LONG = {'tw2330': ('6mo', 70), 'tw0056': ('6mo', 70), 'tw00878': ('6mo', 70), 'tw00685l': ('6mo', 70), 'sox': ('1y', 160), 'kospi': ('6mo', 70), 'nikkei': ('6mo', 70)}  # 國際指數的季線 badge
 # 要開高低的（週 K 用）
 OHLC = {'sox'}
 

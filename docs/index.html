@@ -1060,7 +1060,7 @@
     return w ? (100 * sum) / w : null;
   }
 
-  // 方塊下半部點一下切換第 2 頁：2330＝月線、季線（每晚存的日收盤 + 即時價當最新一天）；
+  // 方塊下半部點一下切換：四檔都有月線、季線（每晚存的日收盤 + 即時價當最新一天）；
   // 0056、00878＝殖利率（etf_yield.json：最近 4 次已除息配息率加總，自訂歷史配息率指標）
   const lowerPage = {};
   let etfYield = null;
@@ -1072,6 +1072,7 @@
   }
   const govLast = () => [...(govBanks?.days ?? []), ...(govLive?.days ?? [])].map((d) => d.date).sort().at(-1);
 
+  const MA_HISTORY = { 2330: 'tw2330', '0056': 'tw0056', '00878': 'tw00878', '00685L': 'tw00685l' };  // global_history.json 的 key
   function lowerToggle(h, firsts, kMode) {
     let second = '';
     // 2330 外資、投信後面那頁：八大公股行庫買賣台積電；沒進前 30 名寫「—」。
@@ -1083,13 +1084,17 @@
         : t ? `<b class="${t.net > 0 ? 'up' : t.net < 0 ? 'down' : ''}">${t.net > 0 ? '+' : ''}${fmt(t.net, 1)}億</b>` : '<b>—</b>';
       gov = `<div class="fl ma"><span class="wide">公股 ${v}</span></div>`;
     }
-    if (h.code === '2330') {
+    // 月線、季線：四檔都有（每晚存的日收盤 + 即時價當最新一天）；2330 寫整數，ETF 到小數兩位
+    let maPage = '';
+    const hist = globalHistory?.[MA_HISTORY[h.code]];
+    if (hist?.length) {
       const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
-      const closes = [...(globalHistory?.tw2330 ?? []).filter((c) => c.date < today).map((c) => c.close), h.price];
+      const closes = [...hist.filter((c) => c.date < today).map((c) => c.close), h.price];
       const ma = (n) => (closes.length >= n ? closes.slice(-n).reduce((a, b) => a + b, 0) / n : null);
-      const v = (x) => `<b>${x == null ? '—' : fmt(Math.round(x), 0)}</b>`;
-      second = `<div class="fl ma"><span>月 ${v(ma(20))}</span><span>季 ${v(ma(60))}</span></div>`;
-    } else if (h.code === '00685L' && privateLots?.buys?.['00685L']?.length) {
+      const v = (x) => `<b>${x == null ? '—' : fmt(x, h.price >= 1000 ? 0 : 2)}</b>`;
+      maPage = `<div class="fl ma"><span>月 ${v(ma(20))}</span><span>季 ${v(ma(60))}</span></div>`;
+    }
+    if (h.code === '00685L' && privateLots?.buys?.['00685L']?.length) {
       // 理想每日正2 被震盪磨掉的淨值（%），盤中今天用即時指數。字白色，數值綠色、不帶負號
       // 只在私人頁有填買進紀錄時才有這頁（用持股算）；沒填就不放，00685L 下半部一直是 15 分 K
       const x = holdingDecay(privateLots.buys['00685L'], twiiQuote);
@@ -1109,7 +1114,7 @@
       ? Math.floor(privateLots.inv[h.code] / (lots * 1000 * (1 - 0.001425 - 0.003)) * 100 + 1e-6) / 100
       : privateLots.cost?.[h.code] > 0 ? privateLots.cost[h.code] : null;
     if (be) breakEven = `<div class="fl ma"><span class="wide">損益兩平價 <b>${fmt(be, h.price >= 1000 ? 0 : 2)}</b></span></div>`;
-    const pages = [...firsts, gov, second, breakEven].filter(Boolean);
+    const pages = [...firsts, gov, maPage, second, breakEven].filter(Boolean);
     if (pages.length < 2) return pages[0] ?? '';
     const p = (lowerPage[h.code] ?? 0) % pages.length;
     return `<div class="tsw" data-code="${h.code}" data-n="${pages.length}" data-p="${p}">${pages.map((x, i) => `<div class="pg" data-i="${i}">${x}</div>`).join('')}</div>`;
