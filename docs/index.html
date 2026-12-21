@@ -159,7 +159,7 @@
   /* 下半部分頁：每頁包一層 .pg（data-i），只顯示目前那頁 */
   .tsw > .pg { display: none; }
   .tsw[data-p="0"] > .pg[data-i="0"], .tsw[data-p="1"] > .pg[data-i="1"], .tsw[data-p="2"] > .pg[data-i="2"],
-  .tsw[data-p="3"] > .pg[data-i="3"], .tsw[data-p="4"] > .pg[data-i="4"], .tsw[data-p="5"] > .pg[data-i="5"] { display: block; }  /* 2330 最多 5 頁（外資、投信、公股、月季、損平價），多留一頁 */
+  .tsw[data-p="3"] > .pg[data-i="3"], .tsw[data-p="4"] > .pg[data-i="4"], .tsw[data-p="5"] > .pg[data-i="5"] { display: block; }  /* 2330 最多 5 頁（外資、投信、公股、月季、損益兩平價），多留一頁 */
   .hold .fl.ma { font-weight: 400; }
   .hold .fl.ma b { color: var(--warn); font-weight: 700; }
   .hold .fl .wide { grid-column: 1 / -1; }
@@ -1108,7 +1108,7 @@
     const be = !(lots > 0) ? null : privateLots.inv?.[h.code] > 0
       ? Math.floor(privateLots.inv[h.code] / (lots * 1000 * (1 - 0.001425 - 0.003)) * 100 + 1e-6) / 100
       : privateLots.cost?.[h.code] > 0 ? privateLots.cost[h.code] : null;
-    if (be) breakEven = `<div class="fl ma"><span class="wide">損平價 <b>${fmt(be, h.price >= 1000 ? 0 : 2)}</b></span></div>`;
+    if (be) breakEven = `<div class="fl ma"><span class="wide">損益兩平價 <b>${fmt(be, h.price >= 1000 ? 0 : 2)}</b></span></div>`;
     const pages = [...firsts, gov, second, breakEven].filter(Boolean);
     if (pages.length < 2) return pages[0] ?? '';
     const p = (lowerPage[h.code] ?? 0) % pages.length;
