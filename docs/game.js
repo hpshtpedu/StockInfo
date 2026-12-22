@@ -956,11 +956,12 @@
     later(t + 600, () => { ally.remove(); URL.revokeObjectURL(url); god.style.opacity = ''; });
     later(t + 1200, () => { endSummon(); fadeGods(false, pair); });
   }
-  // 陣亡：交火時每 10～20 秒，最靠戰線的兵倒下一個（一張複製圖播倒下動畫、冒骷髏）。哪邊死跟出手一樣看情勢分數：
+  const KILL_MS = 10000 / 3;  // 小兵的「血量」：原本 10～20 秒倒一個，改成 1/3（約 3.3～6.7 秒）
+  // 陣亡：交火時每 3.3～6.7 秒，最靠戰線的兵倒下一個（一張複製圖播倒下動畫、冒骷髏）。哪邊死跟出手一樣看情勢分數：
   // 跌的時候帝皇那邊比較常死、漲的時候大不淨者那邊比較常死。本尊藏起來移到隊伍最後面，後面的人 3 秒內往前補位，
   // 3 秒後本尊從隊尾淡入
   function kill(manual) {
-    if (!manual) setTimeout(kill, 10000 + Math.random() * 10000);
+    if (!manual) setTimeout(kill, KILL_MS + Math.random() * KILL_MS);
     if (!el.classList.contains('wg-battle') || el.classList.contains('wg-paused')) return;
     const sc = score(pctNow());
     const side = Math.random() < 0.5 + 0.42 * (Number.isFinite(sc) ? sc : 0) ? 'guo' : 'emp';
@@ -993,7 +994,7 @@
     draw(false);
     setTimeout(() => { u.style.visibility = ''; void u.offsetWidth; u.style.opacity = ''; }, 3200);
   }
-  setTimeout(kill, 10000 + Math.random() * 10000);
+  setTimeout(kill, KILL_MS + Math.random() * KILL_MS);
   function attack(bull, crit, onHit) {
     const alt = Math.random() < 0.5;
     shot(bull, () => onHit?.(0), false, alt);
