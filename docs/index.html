@@ -1114,7 +1114,8 @@
       ? Math.floor(privateLots.inv[h.code] / (lots * 1000 * (1 - 0.001425 - 0.003)) * 100 + 1e-6) / 100
       : privateLots.cost?.[h.code] > 0 ? privateLots.cost[h.code] : null;
     if (be) breakEven = `<div class="fl ma"><span class="wide">損益兩平價 <b>${fmt(be, h.price >= 1000 ? 0 : 2)}</b></span></div>`;
-    const pages = [...firsts, gov, maPage, second, breakEven].filter(Boolean);
+    // 00685L 沒有外資頁：公布後別檔顯示外資時，它的第一頁要是波動耗損（月季排在後面）
+    const pages = (h.code === '00685L' ? [...firsts, gov, second, maPage, breakEven] : [...firsts, gov, maPage, second, breakEven]).filter(Boolean);
     if (pages.length < 2) return pages[0] ?? '';
     const p = (lowerPage[h.code] ?? 0) % pages.length;
     return `<div class="tsw" data-code="${h.code}" data-n="${pages.length}" data-p="${p}">${pages.map((x, i) => `<div class="pg" data-i="${i}">${x}</div>`).join('')}</div>`;
