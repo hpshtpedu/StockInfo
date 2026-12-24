@@ -727,30 +727,43 @@ async function fetchHolidays(origin, ctx) {
 }
 async function fetchHolidaysCached(origin, ctx) {
   const cache = caches.default;
-  const key = new Request(origin + '/_holidays_v2');
+  const key = new Request(origin + '/_holidays_v3');
   const cached = await cache.match(key);
   if (cached) return cached.json();
 
-  const res = await fetch('https://openapi.twse.com.tw/v1/holidaySchedule/holidaySchedule', { headers: { 'User-Agent': UA } });
-  if (!res.ok) throw new Error(`TWSE HTTP ${res.status}`);
-  // Rows like 國曆新年開始交易日 / 農曆春節前最後交易日 are trading days; Date is ROC "1151009".
-  const out = (await res.json())
-    .filter((r) => !r.Name.includes('交易日'))
-    .map((r) => {
-      const [m, d] = [Number(r.Date.slice(3, 5)), Number(r.Date.slice(5, 7))];
-      // e.g. "國慶日為10月10日適逢星期六，於10月9日（星期五）補假。"
-      const bridge = (r.Description ?? '').includes(`於${m}月${d}日`) && r.Description.includes('補假');
-      return {
-        date: `${1911 + Number(r.Date.slice(0, 3))}-${r.Date.slice(3, 5)}-${r.Date.slice(5, 7)}`,
-        // "市場無交易，僅辦理結算交割作業" (days around Lunar New Year) has no holiday name.
-        name: r.Name.includes('無交易') ? '' : r.Name.replace(/\s+/g, '') + (bridge ? '補假' : ''),
-      };
-    });
-
-  ctx.waitUntil(cache.put(key, new Response(JSON.stringify(out), {
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${HOLIDAYS_CACHE_SECONDS}` },
-  })));
+  // 一次只給一年，而且 12 月中下旬預設就換成隔年的表（2026-12-24 因此漏掉 12/25，夜盤被當成收盤），
+  // 所以指定年份；離年底、年初 60 天內再加抓相鄰那一年
+  const yearAt = (days) => new Date(Date.now() + (8 + days * 24) * 3600000).getUTCFullYear();
+  const year = yearAt(0);
+  const out = await fetchHolidayYear(year);
+  if (!out.length) throw new Error(`TWSE holidays ${year} empty`);
+  let complete = true;
+  for (const y of new Set([yearAt(-60), yearAt(60)])) {
+    if (y === year) continue;
+    try { out.push(...await fetchHolidayYear(y)); } catch { complete = false; }  // 沒抓齊就不存，下次再抓
+  }
+  if (complete) {
+    ctx.waitUntil(cache.put(key, new Response(JSON.stringify(out), {
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${HOLIDAYS_CACHE_SECONDS}` },
+    })));
+  }
   return out;
+}
+
+// 還沒公布的年份回空陣列
+async function fetchHolidayYear(year) {
+  const res = await fetch(`https://www.twse.com.tw/rwd/zh/holidaySchedule/holidaySchedule?response=json&date=${year}0101`, { headers: { 'User-Agent': UA } });
+  if (!res.ok) throw new Error(`TWSE HTTP ${res.status}`);
+  // Rows like 國曆新年開始交易日 / 農曆春節前最後交易日 are trading days.
+  return ((await res.json()).data ?? [])
+    .filter(([date, name]) => date.startsWith(`${year}-`) && !name.includes('交易日'))
+    .map(([date, name, description]) => {
+      const [m, d] = [Number(date.slice(5, 7)), Number(date.slice(8, 10))];
+      // e.g. "國慶日為10月10日適逢星期六，於10月9日（星期五）補假。"
+      const bridge = (description ?? '').includes(`於${m}月${d}日`) && description.includes('補假');
+      // "市場無交易，僅辦理結算交割作業" (days around Lunar New Year) has no holiday name.
+      return { date, name: name.includes('無交易') ? '' : name.replace(/\s+/g, '') + (bridge ? '補假' : '') };
+    });
 }
 
 async function fetchYahoo(cfg) {
