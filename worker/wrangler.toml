@@ -13,6 +13,15 @@ GUESS_SYNC_HASH = "0mCNH5e4dOUFWgsPjYX+nsZ2pQ7YBU1/NRL7TRDDJts="
 binding = "NEWS_KV"
 id = "409d5e1840404fd48b345809fbfdd11b"
 
+# 整份報價全球只有一份（QuotesHub）：所有機房都跟它拿，手機電腦看到同一份
+[[durable_objects.bindings]]
+name = "QUOTES_HUB"
+class_name = "QuotesHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["QuotesHub"]
+
 # 颱風停班檢查（UTC）：每晚台北 21:30 一次。只在 4/1～10/31 真的去查（程式裡判斷）
 [triggers]
 crons = ["30 13 * * *"]

@@ -83,27 +83,76 @@ export default {
     if (url.pathname === '/guess') { ENV = env; return withCors(await guess(request, env, url.origin, ctx), env); }
     if (url.pathname !== '/quotes') return new Response('Not found', { status: 404 });
 
-    const cache = caches.default;
-    const cacheKey = new Request(url.origin + '/quotes');
-    const cached = await cache.match(cacheKey);
-    if (cached) return withCors(cached, env);
-
     ENV = env;  // 新聞快訊用 KV
-    const body = JSON.stringify(await buildQuotes(url.origin, ctx));
-    const response = new Response(body, {
-      headers: {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': `public, max-age=${CACHE_SECONDS}`,
-      },
-    });
-    ctx.waitUntil(cache.put(cacheKey, response.clone()));
-    return withCors(response, env);
+    return withCors(await sharedQuotes(url.origin, env, ctx), env);
   },
   // 颱風停班（wrangler.toml 的 crons，每晚 21:30）：查人事總處，臺北市全日停班就記成台股休市日
   async scheduled(event, env, ctx) {
     ctx.waitUntil(checkTyphoon(env, UA));
   },
 };
+
+// 全球只有一份報價：所有機房都跟同一個 Durable Object 拿，手機和電腦看到的才會一樣（以前各機房各抓各的）。
+// 它出任何錯就退回這個機房自己抓。X-Quotes-From：hub＝全球那份，local＝退回自己抓
+async function sharedQuotes(origin, env, ctx) {
+  try {
+    const hub = env.QUOTES_HUB.get(env.QUOTES_HUB.idFromName('quotes'), { locationHint: 'apac' });
+    const res = await hub.fetch(`${origin}/quotes`);
+    if (!res.ok) throw new Error(`hub HTTP ${res.status}`);
+    return tagged(res, 'hub');
+  } catch (err) {
+    console.error('QuotesHub', err);
+    return tagged(await quotesResponse(origin, ctx), 'local');
+  }
+}
+function tagged(response, from) {
+  const r = new Response(response.body, response);
+  r.headers.set('X-Quotes-From', from);
+  return r;
+}
+
+// 這個機房快取裡的整份報價；過期就重抓
+async function quotesResponse(origin, ctx) {
+  const cache = caches.default;
+  const cacheKey = new Request(`${origin}/quotes`);
+  const hit = await cache.match(cacheKey);
+  if (hit) return hit;
+  const response = new Response(JSON.stringify(await buildQuotes(origin, ctx)), {
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': `public, max-age=${CACHE_SECONDS}`,
+    },
+  });
+  ctx.waitUntil(cache.put(cacheKey, response.clone()));
+  return response;
+}
+
+export class QuotesHub {
+  constructor(state, env) {
+    this.ctx = { waitUntil: (p) => state.waitUntil(p) };
+    ENV = env;
+  }
+
+  async fetch(request) {
+    const { origin } = new URL(request.url);
+    // 同時來的請求共用同一次抓取
+    this.pending ??= this.load(origin).finally(() => { this.pending = null; });
+    const { body, headers } = await this.pending;
+    return new Response(body, { headers });
+  }
+
+  async load(origin) {
+    // 各來源的請求量全靠 Cache API 控制：這裡用不了快取就不抓（回錯誤，讓機房自己抓），免得每 2 分鐘重抓大檔
+    if (!this.cacheOk) {
+      const key = new Request(`${origin}/_hub_probe`);
+      await caches.default.put(key, new Response('ok', { headers: { 'Cache-Control': 'public, max-age=60' } }));
+      if (!(await caches.default.match(key))) throw new Error('Cache API unavailable');
+      this.cacheOk = true;
+    }
+    const res = await quotesResponse(origin, this.ctx);
+    return { body: await res.text(), headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } };
+  }
+}
 
 async function buildQuotes(origin, ctx) {
   twHolidays = new Set((await fetchHolidays(origin, ctx).catch(() => [])).map((h) => h.date ?? h));
