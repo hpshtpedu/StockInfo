@@ -78,6 +78,12 @@
   "label": "日股休市(成人日)"
  },
  {
+  "src": "tw_stocks",
+  "date": "2027-01-14",
+  "time": "14:00",
+  "label": "台積電法說會"
+ },
+ {
   "src": "market_holidays",
   "date": "2027-01-18",
   "time": "",
