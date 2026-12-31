@@ -12,12 +12,6 @@
   "label": "韓股休市(年底)"
  },
  {
-  "src": "fomc",
-  "date": "2026-12-31",
-  "time": "03:00",
-  "label": "FOMC會議紀要"
- },
- {
   "src": "market_holidays",
   "date": "2027-01-01",
   "time": "",
@@ -64,6 +58,12 @@
   "date": "2027-01-18",
   "time": "",
   "label": "美股休市(金恩紀念日)"
+ },
+ {
+  "src": "tw_stocks",
+  "date": "2027-01-22",
+  "time": "",
+  "label": "0056除息1.72元"
  },
  {
   "src": "fomc",
@@ -142,6 +142,12 @@
   "date": "2027-02-18",
   "time": "03:00",
   "label": "FOMC會議紀要"
+ },
+ {
+  "src": "tw_stocks",
+  "date": "2027-02-23",
+  "time": "",
+  "label": "0056配息1.72元"
  },
  {
   "src": "market_holidays",
@@ -232,5 +238,11 @@
   "date": "2027-04-29",
   "time": "02:00",
   "label": "FOMC利率決議"
+ },
+ {
+  "src": "tw_holidays",
+  "date": "2027-04-30",
+  "time": "",
+  "label": "勞動節補假"
  }
 ]
