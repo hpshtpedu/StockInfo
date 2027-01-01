@@ -1,18 +1,6 @@
 [
  {
   "src": "market_holidays",
-  "date": "2026-12-31",
-  "time": "",
-  "label": "日股休市(年底)"
- },
- {
-  "src": "market_holidays",
-  "date": "2026-12-31",
-  "time": "",
-  "label": "韓股休市(年底)"
- },
- {
-  "src": "market_holidays",
   "date": "2027-01-01",
   "time": "",
   "label": "美股休市(元旦)"
@@ -244,5 +232,11 @@
   "date": "2027-04-30",
   "time": "",
   "label": "勞動節補假"
+ },
+ {
+  "src": "tw_holidays",
+  "date": "2027-05-01",
+  "time": "",
+  "label": "勞動節"
  }
 ]
